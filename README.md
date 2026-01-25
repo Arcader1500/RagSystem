@@ -76,9 +76,27 @@ D:\Code\RAG\
 └── streamlit_launcher.py       # 🏃 Launcher for the Chainlit app
 ```
 
+### 3. Docker Deployment
+
+If you prefer using Docker to isolate dependencies:
+
+1.  **Build the Image:**
+    ```bash
+    docker build -t maritime-rag .
+    ```
+2.  **Run the Container:**
+    ```bash
+    docker run -p 8000:8000 -v "%cd%/data:/app/data" maritime-rag
+    ```
+    *   `-p 8000:8000`: Maps port 8000 inside the container to port 8000 on your machine.
+    *   `-v ...`: Mounts your local `data` directory so the database persists.
+
+3.  **Access the App:**
+    Open your browser to `http://localhost:8000` (not 0.0.0.0).
+
 ---
 
-## ⚡ Getting Started
+## 🏃 Usage
 
 ### 1. Installation
 

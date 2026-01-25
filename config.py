@@ -1,10 +1,12 @@
 import os
+import logging
 from pathlib import Path
 
+# --- Paths ---
 # Base directory is the directory containing this config file (project root)
 BASE_DIR = Path(__file__).parent.absolute()
 
-# Data Directories
+# ... (rest of the path logic stays the same)
 DATA_DIR = BASE_DIR / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
@@ -15,6 +17,23 @@ VECTOR_DB_DIR = PROCESSED_DATA_DIR / "seamanuals"
 BM25_INDEX_PATH = VECTOR_DB_DIR / "bm25_retriever.pkl"
 CHROMA_DB_PATH = VECTOR_DB_DIR
 COLLECTION_NAME = "Sea-Database"
+
+# --- Logging ---
+LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+
+def setup_logging():
+    logging.basicConfig(
+        level=getattr(logging, LOG_LEVEL),
+        format=LOG_FORMAT,
+        handlers=[
+            logging.StreamHandler(),
+            logging.FileHandler(BASE_DIR / "app.log")
+        ]
+    )
+
+# --- Model Configuration ---
+# ...
 
 # Model Configuration
 EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL", "BAAI/bge-base-en-v1.5")

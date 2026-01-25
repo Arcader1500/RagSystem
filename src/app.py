@@ -11,20 +11,13 @@ if project_root not in sys.path:
 import config
 from src.core.rag_service import RAGService
 from dotenv import load_dotenv
+import logging
 
 load_dotenv()
+config.setup_logging()
+logger = logging.getLogger(__name__)
 
-# Helper: Parse LLM Output for Reasoning
-def parse_llm_output(text):
-    pattern = r"<think>(.*?)</think>"
-    match = re.search(pattern, text, re.DOTALL | re.IGNORECASE)
-
-    if match:
-        reasoning = match.group(1).strip()
-        final_answer = re.sub(pattern, "", text, flags=re.DOTALL | re.IGNORECASE).strip()
-        return reasoning, final_answer
-
-    return None, text
+# ... (Helper and other code)
 
 @cl.on_chat_start
 async def start():
@@ -32,7 +25,7 @@ async def start():
     Initialize the RAG Service and set up the chat session.
     """
     try:
-        # Notify user that initialization is happening (loading DB can take a moment)
+        logger.info("New chat session started.")
         init_msg = cl.Message(content=f"Initializing {config.PAGE_TITLE}...")
         await init_msg.send()
 
@@ -47,8 +40,12 @@ async def start():
         init_msg.content = f"**{config.PAGE_TITLE}**\n{config.PAGE_ICON} Ready! Ask me about maritime regulations."
         await init_msg.update()
         
+    except FileNotFoundError as e:
+        logger.error(f"Configuration error: {e}")
+        await cl.Message(content=f"❌ **Search database not found.**\n\nPlease ensure you have run the ingestion scripts:\n1. `python src/scripts/extract_chunks.py` \n2. `python src/scripts/embed_chunks.py`").send()
     except Exception as e:
-        await cl.Message(content=f"Failed to initialize service: {e}").send()
+        logger.error(f"Unexpected initialization error: {e}", exc_info=True)
+        await cl.Message(content=f"❌ Failed to initialize service: {e}").send()
 
 @cl.on_message
 async def main(message: cl.Message):
