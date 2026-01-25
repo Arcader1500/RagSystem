@@ -58,103 +58,63 @@ graph TD
 
 ---
 
-## 📂 Project Structure
+## 🛠️ Project Structure
 
 ```text
 D:\Code\RAG\
-├── app.py                      # 🚀 Main Streamlit application entry point
-├── rag_data/                   # 📁 Input directory for PDF manuals & processed JSONs
-├── seamanuals/                 # 🗄️ Persisted ChromaDB and BM25 index
-├── scripts/                    # ⚙️ Data processing & Evaluation scripts
-│   ├── extract_chunks.py       #    - Step 1: Extracts text/tables -> processed_chunks.json
-│   ├── embed_chunks.py         #    - Step 2: Embeds chunks -> ChromaDB + BM25
-│   ├── generate_qa_dataset.py  #    - Eval: Generates synthetic Q&A from chunks
-│   └── generate_ragas_answers.py #  - Eval: Generates answers for metrics calculation
-├── utils/                      # 🧰 Shared utility modules
-│   ├── llmclass.py             #    - OpenAI/LLM client wrapper
-│   └── search.py               #    - Hybrid Search & Re-ranking logic
-└── requirements.txt            # 📦 Python dependencies
+├── config.py                   # ⚙️ Centralized configuration and constants
+├── data/                       # 📁 Data storage
+│   ├── raw/                    #    - Input PDF manuals
+│   └── processed/              #    - Persisted ChromaDB and BM25 index
+├── src/                        # 🚀 Source code
+│   ├── app.py                  #    - Chainlit application entry point
+│   ├── core/                   #    - RAG logic (Search, LLM, Service)
+│   └── scripts/                #    - Data processing & Evaluation scripts
+├── requirements/               # 📦 Dependency management
+│   ├── base.txt                #    - Core app requirements
+│   └── ingest.txt              #    - Data processing requirements
+└── streamlit_launcher.py       # 🏃 Launcher for the Chainlit app
 ```
 
 ---
 
 ## ⚡ Getting Started
 
-### 1. Prerequisites
-
-Ensure you have **Python 3.10+** installed. You will also need system-level dependencies for image processing:
-
-*   **Poppler:** Required for `pdf2image`.
-    *   *Windows:* [Download binary](http://blog.alivate.com.au/poppler-windows/) and add `bin/` to your PATH.
-    *   *Linux:* `sudo apt-get install poppler-utils`
-    *   *Mac:* `brew install poppler`
-*   **Tesseract OCR:** Required for `pytesseract`.
-    *   *Windows:* [Download installer](https://github.com/UB-Mannheim/tesseract/wiki) and add to PATH.
-    *   *Linux:* `sudo apt-get install tesseract-ocr`
-    *   *Mac:* `brew install tesseract`
-
-### 2. Installation
-
-Clone the repository and install dependencies:
+### 1. Installation
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements/ingest.txt
 ```
 
-### 3. Environment Configuration
+### 2. Usage
 
-Create a `.env` file in the root directory if you are using an API-based LLM (optional if using local models):
+#### Phase 1: Data Ingestion
+1. Place PDFs in `data/raw/`.
+2. Run extraction: `python src/scripts/extract_chunks.py`
+3. Run embedding: `python src/scripts/embed_chunks.py`
 
-```ini
-OPENAI_API_KEY=your_key_here
-# or for local models (e.g., Ollama)
-# OPENAI_BASE_URL=http://localhost:11434/v1
-```
-
----
-
-## 🏃 Usage
-
-### Phase 1: Data Ingestion (Build the Knowledge Base)
-
-1.  **Place your PDFs** into the `rag_data/` directory.
-2.  **Extract Content:** Run the extraction script to parse text and tables.
-    ```bash
-    python scripts/extract_chunks.py
-    ```
-3.  **Create Index:** Run the embedding script to populate ChromaDB and build the BM25 index.
-    ```bash
-    python scripts/embed_chunks.py
-    ```
-
-### Phase 2: Launch the Assistant
-
-Start the Streamlit interface:
-
+#### Phase 2: Launch Assistant
 ```bash
-streamlit run app.py
+python streamlit_launcher.py
 ```
+*(Note: Despite the filename, this now launches the Chainlit UI on http://localhost:8000)*
 
 The application will open in your browser at `http://localhost:8501`. You can now ask questions like:
 *   *"What are the immediate actions for a man overboard?"*
 *   *"Explain the STCW requirements for watchkeeping."*
 
----
-
-## 🧪 Evaluation (Optional)
+### 🧪 Evaluation (Optional)
 
 This project includes tools to evaluate the RAG pipeline using synthetic data.
 
-1.  **Generate Test Data:** Create a set of "Gold Standard" questions and answers based on your documents.
+1.  **Generate Test Data:** Create a set of \"Gold Standard\" questions and answers based on your documents.
     ```bash
-    python scripts/generate_qa_dataset.py
+    python src/scripts/generate_qa_dataset.py
     ```
 2.  **Run Evaluation:** (Requires configuring Ragas)
     ```bash
-    python scripts/generate_ragas_answers.py
+    python src/scripts/generate_ragas_answers.py
     ```
-
----
 
 ## 🧩 Tech Stack
 

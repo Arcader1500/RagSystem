@@ -1,0 +1,17 @@
+Okay, the user is asking how to battle fires on other boats. Let me check the provided context for relevant information.
+
+Looking through the sources, there's a section in H.7 about fires aboard other boats. The steps listed there include briefing the crew, assigning duties, establishing communication, approaching upwind, checking for people in the water, advising those on the boat to move to safe areas, determining the fire's extent, and evacuating if necessary. 
+
+Another part in H.6 mentions specific procedures for auxiliary boats, like shutting off engines and using extinguishing systems. Also, H.4 and H.5 discuss direct and indirect attack methods based on the fire's location and size. 
+
+The context also emphasizes sounding an alarm first, evaluating the fire, selecting the right extinguishing agent, and considering whether to use a direct or indirect attack. For fires beyond capabilities, evacuation and calling for help are crucial. 
+
+I need to compile these steps in order, making sure to reference the correct sections from the handbook. The answer should outline the procedures from H.7, mention the direct and indirect attacks from H.3 and H.4, and include actions like shutting off engines from H.6. Also, the general fire fighting steps from the CAUTION section about sounding the alarm and evaluating the fire should be included. 
+
+Wait, the user specifically asked about battling fires on other boats, not their own. So focus on H.7 and related sections. Steps like approaching upwind, communicating, checking for PIWs, advising people to move topside, determining fire extent, and evacuation if needed. Also, mention using available equipment and ensuring survivor safety before fighting the fire. 
+
+Make sure not to include procedures specific to auxiliary boats unless they're relevant. The answer should be a structured list based on the steps provided in the context. Check if all steps from H.7 are covered and if other sections add relevant info. Avoid mentioning holes above waterline unless necessary, which they aren't here. 
+
+So the final answer should list the steps from H.7, incorporate the direct/indirect attack methods where applicable, and ensure that the response is based solely on the provided context. Also, check if the fire is under control as per H.8, but that might be more about when it's under control rather than battling it. 
+
+Yes, the key steps are in H.7. Let me structure the answer accordingly, using the steps provided there and any additional relevant info from other sections that apply to battling fires on other boats.

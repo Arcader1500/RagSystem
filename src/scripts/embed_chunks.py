@@ -1,19 +1,24 @@
 import json
 import os
+import sys
 import pickle
 import chromadb
 from chromadb.utils import embedding_functions
 from langchain_community.retrievers import BM25Retriever
 from langchain_core.documents import Document
 
+# Add project root to path
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../'))
+if project_root not in sys.path:
+    sys.path.append(project_root)
+
+import config
+
 # --- Configuration ---
-PROCESSED_CHUNKS_FILE = "../rag_data/processed_chunks.json"
-# Database path relative to this script (scripts/ -> root/seamanuals)
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "seamanuals")
-COLLECTION_NAME = "Sea-Database"
-# Upgrading to a better open-source model as requested
-# Note: BAAI/bge-base-en-v1.5 (768 dim) vs all-MiniLM-L6-v2 (384 dim)
-EMBEDDING_MODEL_NAME = "BAAI/bge-base-en-v1.5" 
+PROCESSED_CHUNKS_FILE = str(config.PROCESSED_CHUNKS_PATH)
+DB_PATH = str(config.CHROMA_DB_PATH)
+COLLECTION_NAME = config.COLLECTION_NAME
+EMBEDDING_MODEL_NAME = config.EMBEDDING_MODEL_NAME 
 
 def main():
     print("--- Embed Chunks to ChromaDB ---")

@@ -1,0 +1,18 @@
+# Additional requirements for data ingestion and processing (src/scripts/)
+-r base.txt
+pdfplumber
+pdf2image
+pytesseract
+langchain-text-splitters
+langchain-huggingface
+# If OCR or heavy extraction is needed
+torch
+transformers
+accelerate
+peft
+datasets
+trl
+bitsandbytes
+# Evaluation
+ragas
+langchain-google-genai

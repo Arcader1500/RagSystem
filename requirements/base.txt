@@ -1,0 +1,15 @@
+# Base requirements for running the Maritime AI Assistant (src/app.py)
+chainlit
+chromadb
+sentence-transformers
+openai
+python-dotenv
+pydantic
+pydantic-settings
+langchain-community
+langchain-core
+# Common utilities
+numpy
+pandas
+rank-bm25
+rapidfuzz

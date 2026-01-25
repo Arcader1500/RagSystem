@@ -3,7 +3,15 @@ import json
 import os
 import glob
 import re
+import sys
 from typing import List, Dict
+
+# Add project root to path
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../'))
+if project_root not in sys.path:
+    sys.path.append(project_root)
+
+import config
 
 import pdfplumber
 import pytesseract
@@ -11,10 +19,9 @@ from pdf2image import convert_from_path
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-# Define paths
-current_dir = os.path.dirname(os.path.abspath(__file__))
-rag_data_dir = os.path.join(os.path.dirname(current_dir), 'rag_data')
-output_filename = os.path.join(current_dir, '../rag_data/processed_chunks.json')
+# Define paths using config
+rag_data_dir = str(config.RAW_DATA_DIR)
+output_filename = str(config.PROCESSED_CHUNKS_PATH)
 
 # --- Helper Functions for Enhanced Extraction ---
 
@@ -98,8 +105,8 @@ else:
 
 # Initialize RecursiveCharacterTextSplitter
 splitter = RecursiveCharacterTextSplitter(
-    chunk_size=850, # Updated to 850 for consistency
-    chunk_overlap=120 # Updated to 120 for consistency
+    chunk_size=config.CHUNK_SIZE,
+    chunk_overlap=config.CHUNK_OVERLAP
 )
 
 # Iterate through each PDF file
