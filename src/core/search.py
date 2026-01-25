@@ -62,6 +62,10 @@ class HybridSearch:
         if not fused_results:
             return []
 
+        # Optimization: Limit the number of candidates sent to the expensive Cross-Encoder
+        # We take the top N from the RRF step, which is a good approximation.
+        fused_results = fused_results[:config.TOP_K_RERANK_CANDIDATES]
+
         # 4. Cross-Encoding (Re-ranking)
         # We only re-rank the fused candidates (usually ~20-30 unique chunks)
         pairs = [[query, res['content']] for res in fused_results]

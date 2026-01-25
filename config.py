@@ -46,6 +46,7 @@ LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", 0.1))
 
 # Retrieval Parameters
 TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", 20))
+TOP_K_RERANK_CANDIDATES = int(os.getenv("TOP_K_RERANK_CANDIDATES", 25))
 TOP_K_RERANK = int(os.getenv("TOP_K_RERANK", 10))
 RRF_K = int(os.getenv("RRF_K", 60))
 
