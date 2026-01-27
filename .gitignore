@@ -1,4 +1,6 @@
 .env
+.files/
+.idea/
 .ipynb_checkpoints/
 __pycache__/
 data/raw/processed_chunks.json
