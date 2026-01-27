@@ -15,6 +15,7 @@ import chromadb
 from chromadb.utils import embedding_functions
 
 import config
+from src.core.models import Chunk, ChunkMetadata
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +85,7 @@ class IngestService:
             logger.error(f"Error reading {pdf_path}: {e}")
         return extracted_docs
 
-    def extract_chunks_from_file(self, file_path: str) -> List[Dict]:
+    def extract_chunks_from_file(self, file_path: str) -> List[Chunk]:
         """
         Extracts chunks from a single PDF file.
         """
@@ -94,28 +95,36 @@ class IngestService:
         processed_chunks = []
         for chunk in raw_chunks:
             hash_id = hashlib.md5(chunk.page_content.encode('utf-8')).hexdigest()
-            processed_chunks.append({
-                "content": chunk.page_content,
-                "id": hash_id,
-                "metadata": chunk.metadata
-            })
+            
+            metadata = ChunkMetadata(
+                source=chunk.metadata.get("source", "unknown"),
+                page=chunk.metadata.get("page", 0)
+            )
+            
+            processed_chunks.append(Chunk(
+                id=hash_id,
+                content=chunk.page_content,
+                metadata=metadata
+            ))
         
         return processed_chunks
 
-    def load_existing_chunks(self) -> List[Dict]:
+    def load_existing_chunks(self) -> List[Chunk]:
         if os.path.exists(self.processed_chunks_path):
             try:
                 with open(self.processed_chunks_path, 'r', encoding='utf-8') as f:
-                    return json.load(f)
+                    data = json.load(f)
+                    return [Chunk(**item) for item in data]
             except Exception as e:
                 logger.error(f"Error loading existing chunks: {e}")
         return []
 
-    def save_chunks(self, chunks: List[Dict]):
+    def save_chunks(self, chunks: List[Chunk]):
+        data = [chunk.model_dump() for chunk in chunks]
         with open(self.processed_chunks_path, "w", encoding='utf-8') as f:
-            json.dump(chunks, f, indent=2)
+            json.dump(data, f, indent=2)
 
-    def embed_and_upsert(self, new_chunks: List[Dict]):
+    def embed_and_upsert(self, new_chunks: List[Chunk]):
         """
         Embeds chunks and upserts them to ChromaDB.
         """
@@ -133,9 +142,9 @@ class IngestService:
             embedding_function=embedding_func
         )
         
-        ids = [c["id"] for c in new_chunks]
-        documents = [c["content"] for c in new_chunks]
-        metadatas = [c["metadata"] for c in new_chunks]
+        ids = [c.id for c in new_chunks]
+        documents = [c.content for c in new_chunks]
+        metadatas = [c.metadata.model_dump() for c in new_chunks]
         
         # Batch upsert
         batch_size = 100
@@ -149,7 +158,7 @@ class IngestService:
             )
         logger.info(f"Upserted {total} chunks to ChromaDB.")
 
-    def rebuild_bm25(self, all_chunks: List[Dict]):
+    def rebuild_bm25(self, all_chunks: List[Chunk]):
         """
         Rebuilds the BM25 index from all chunks.
         """
@@ -157,7 +166,7 @@ class IngestService:
             return
 
         documents = [
-            Document(page_content=c["content"], metadata={**c["metadata"], "id": c["id"]})
+            Document(page_content=c.content, metadata={**c.metadata.model_dump(), "id": c.id})
             for c in all_chunks
         ]
         
@@ -168,7 +177,7 @@ class IngestService:
             pickle.dump(bm25_retriever, f)
         logger.info("BM25 index rebuilt.")
 
-    def process_new_file(self, file_path: str):
+    async def process_new_file(self, file_path: str):
         """
         End-to-end processing for a single new file.
         """
@@ -180,10 +189,10 @@ class IngestService:
 
         # 2. Load existing to check for duplicates and for BM25
         all_chunks = self.load_existing_chunks()
-        existing_ids = {c["id"] for c in all_chunks}
+        existing_ids = {c.id for c in all_chunks}
         
         # Filter duplicates
-        unique_new_chunks = [c for c in new_chunks if c["id"] not in existing_ids]
+        unique_new_chunks = [c for c in new_chunks if c.id not in existing_ids]
         
         if not unique_new_chunks:
             logger.info("All chunks from this file already exist.")

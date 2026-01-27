@@ -1,12 +1,10 @@
 from sentence_transformers import CrossEncoder
-from typing import List, Dict, Any, Union
-import hashlib
+from typing import List, Dict, Any, Union, Tuple
 import logging
+from src.core.models import SearchResult, ChunkMetadata
 
-# Type Aliases for clarity
-Metadata = Dict[str, Any]
-SearchResultItem = List[Union[str, Metadata]]
-
+# Type Aliases
+SearchResultItem = Tuple[str, str, Dict[str, Any]] # id, content, metadata
 
 import config
 
@@ -53,33 +51,27 @@ class HybridSearch:
         reranked_ids = sorted(fused_scores.items(), key=lambda x: x[1], reverse=True)
         return [{"id": d_id, "score": sc, **doc_info_map[d_id]} for d_id, sc in reranked_ids]
 
-    def search(self, query: str, top_k: int = config.TOP_K_RERANK) -> List[Dict]:
+    def search(self, query: str, top_k: int = config.TOP_K_RERANK) -> List[SearchResult]:
         # 1. Vector Search (Dense) - Returns top_k_retrieval
         vec_res = self.collection.query(query_texts=[query], n_results=config.TOP_K_RETRIEVAL)
         vector_hits = [
-            [i, d, m] for i, d, m in zip(vec_res['ids'][0], vec_res['documents'][0], vec_res['metadatas'][0])
+            (i, d, m) for i, d, m in zip(vec_res['ids'][0], vec_res['documents'][0], vec_res['metadatas'][0])
         ]
 
         # 2. BM25 Search (Sparse) - Returns top 20
         # LangChain's BM25Retriever.invoke returns Document objects
         bm25_docs = self.bm25.invoke(query)
         bm25_hits = [
-            [doc.metadata.get('id'), doc.page_content, doc.metadata] for doc in bm25_docs
+            (doc.metadata.get('id'), doc.page_content, doc.metadata) for doc in bm25_docs
         ]
 
         # 3. Reciprocal Rank Fusion
-        # This merges the two lists. If a hash exists in both, it climbs to the top.
         fused_results = self._reciprocal_rank_fusion(vector_hits, bm25_hits)
 
         if not fused_results:
             return []
 
-        # Optimization: Limit the number of candidates sent to the expensive Cross-Encoder
-        # We take the top N from the RRF step, which is a good approximation.
-        fused_results = fused_results[:config.TOP_K_RERANK_CANDIDATES]
-
         # 4. Cross-Encoding (Re-ranking)
-        # We only re-rank the fused candidates (usually ~20-30 unique chunks)
         pairs = [[query, res['content']] for res in fused_results]
         ce_scores = self.encoder.predict(pairs)
 
@@ -92,14 +84,20 @@ class HybridSearch:
         # 5. Final Formatting
         retrieved = []
         for rank, item in enumerate(final_ranked[:top_k]):
-            retrieved.append({
-                "rank": rank + 1,
-                "id": item['id'],
-                "relevance_score": item['ce_score'],
-                "source": item['metadata'].get('source'),
-                "page": item['metadata'].get('page'),
-                "content": item['content']
-            })
+            # Construct Pydantic object
+            metadata = ChunkMetadata(
+                source=item['metadata'].get('source', 'unknown'),
+                page=item['metadata'].get('page', 0)
+            )
+            
+            result = SearchResult(
+                id=item['id'],
+                content=item['content'],
+                metadata=metadata,
+                score=item['ce_score'],
+                rank=rank + 1
+            )
+            retrieved.append(result)
 
         return retrieved
 

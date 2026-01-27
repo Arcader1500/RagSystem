@@ -15,7 +15,7 @@ def main():
     
     # Load existing
     processed_chunks_list = service.load_existing_chunks()
-    existing_ids = {c["id"] for c in processed_chunks_list}
+    existing_ids = {c.id for c in processed_chunks_list}
     print(f"Loaded {len(processed_chunks_list)} existing chunks.")
 
     # Get PDFs
@@ -30,9 +30,9 @@ def main():
             
             new_chunks_count = 0
             for chunk in file_chunks:
-                if chunk["id"] not in existing_ids:
+                if chunk.id not in existing_ids:
                     processed_chunks_list.append(chunk)
-                    existing_ids.add(chunk["id"])
+                    existing_ids.add(chunk.id)
                     new_chunks_count += 1
             
             print(f"Added {new_chunks_count} new chunks from {os.path.basename(pdf_path)}")

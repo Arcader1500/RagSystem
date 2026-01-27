@@ -149,7 +149,7 @@ def generate_dataset(chain, batches: List[List[Dict]]):
                 else:
                     print(f"Error generating Q&A for batch {i}: {e}. Skipping this batch.")
                     # Mark as failed/skipped by not adding to dataset but continuing loop
-                    # Note: In a strict resume logic, you might want to log failures to a separate file
+                    # Note: In a strict resume logic, you might want to logs failures to a separate file
                     # to avoid retrying them forever. For now, we just break to skip.
                     break
 

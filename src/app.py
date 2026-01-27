@@ -82,11 +82,9 @@ async def on_action(action):
                     shutil.copyfileobj(source, f)
             
             # Run ingestion
-            def ingest():
-                service = IngestService()
-                return service.process_new_file(dest_path)
-            
-            num_chunks = await cl.make_async(ingest)()
+            # Now IngestService.process_new_file is async
+            service = IngestService()
+            num_chunks = await service.process_new_file(dest_path)
             
             if num_chunks:
                 msg.content = f"✅ Successfully processed `{pdf_file.name}`. Added {num_chunks} new chunks to the database."
@@ -118,28 +116,13 @@ async def main(message: cl.Message):
         await cl.Message(content="Service is not initialized. Please restart the app.").send()
         return
 
-    # Create the final message object but don't send it yet
-    final_answer_msg = cl.Message(content="")
-    
     # State tracking
     mode = "normal" # "normal" or "thinking"
     think_step = None
+    final_answer_msg = None
     buffer = ""
     
     try:
-        # Use the synchronous generator in a thread-safe way if needed, 
-        # but for simple generators we can iterate directly or wrap in make_async.
-        # Since process_query_stream is a generator, we can't await it directly like a coroutine.
-        # We need to run the blocking generator in a thread or iterate carefully.
-        # Simplest approach for Chainlit: Iterate the generator. 
-        # CAUTION: The generator calls LLM (blocking network I/O). 
-        # We should ideally run the *iterator* in an executor, but `yield` makes that tricky.
-        # For now, we'll run it directly. If it blocks the event loop too much, we might need a different pattern,
-        # but standard OpenAI clients are often thread-blocking anyway.
-        
-        # To keep UI responsive, we really should use an async iterator if possible.
-        # But RAGService is sync. Let's just iterate.
-        
         # Store context for later display
         context_docs = []
         
@@ -160,45 +143,45 @@ async def main(message: cl.Message):
                 # Check for tag transitions
                 if mode == "normal":
                     if "<think>" in buffer:
-                        # Switch to thinking mode
+                        pre, post = buffer.split("<think>", 1)
+                        
+                        # If there's text before thinking, start the message
+                        if pre.strip():
+                            if not final_answer_msg:
+                                final_answer_msg = cl.Message(content="")
+                            await final_answer_msg.stream_token(pre)
+                        
+                        # Start thinking step
                         mode = "thinking"
                         think_step = cl.Step(name="Reasoning")
                         await think_step.send()
-                        
-                        # Clear buffer of the tag and put rest in step
-                        pre, post = buffer.split("<think>", 1)
-                        if pre.strip():
-                            await final_answer_msg.stream_token(pre)
-                        
-                        buffer = post # Start buffering content for the step
+                        buffer = post
                     else:
-                        # Just stream to main message if we are sure no tag is coming?
-                        # To be safe against splitting tags (e.g. "<" then "think>"), 
-                        # we usually keep a small window. But for simplicity:
-                        if len(buffer) > 7: # len("<think>")
+                        # Stream to main message if buffer is large enough to not split tags
+                        if len(buffer) > 10:
                             to_send = buffer[:-7]
                             buffer = buffer[-7:]
+                            if not final_answer_msg:
+                                final_answer_msg = cl.Message(content="")
                             await final_answer_msg.stream_token(to_send)
                             
                 elif mode == "thinking":
                     if "</think>" in buffer:
-                        # Switch back to normal
-                        mode = "normal"
-                        
                         pre, post = buffer.split("</think>", 1)
-                        if pre:
+                        if pre and think_step:
                             think_step.output += pre
                             await think_step.update()
                         
-                        # Close the step
-                        think_step.output += "\n" # Ensure clean end
-                        await think_step.update()
-                        think_step = None
+                        # Close thinking step
+                        if think_step:
+                            await think_step.update()
+                            think_step = None
                         
+                        mode = "normal"
                         buffer = post
                     else:
                         # Stream to the step
-                        if len(buffer) > 8: # len("</think>")
+                        if len(buffer) > 10:
                             to_send = buffer[:-8]
                             buffer = buffer[-8:]
                             if think_step:
@@ -211,9 +194,12 @@ async def main(message: cl.Message):
                 think_step.output += buffer
                 await think_step.update()
             else:
+                if not final_answer_msg:
+                    final_answer_msg = cl.Message(content="")
                 await final_answer_msg.stream_token(buffer)
 
-        await final_answer_msg.send()
+        if final_answer_msg:
+            await final_answer_msg.send()
 
         # Display context at the bottom
         if context_docs:

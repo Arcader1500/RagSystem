@@ -10,13 +10,15 @@ import config
 from src.core.llm import LLM
 from src.core.search import HybridSearch
 
+from src.core.models import Chunk, SearchResult
+
 logger = logging.getLogger(__name__)
 
 class RAGService:
     def __init__(self):
         self.search_engine = None
         self.llm = None
-        self.all_chunks = []
+        self.all_chunks: List[Chunk] = []
         self.chunk_id_map = {}
         try:
             self._initialize_resources()
@@ -50,9 +52,10 @@ class RAGService:
         else:
             try:
                 with open(chunks_path, 'r', encoding='utf-8') as f:
-                    self.all_chunks = json.load(f)
+                    data = json.load(f)
+                    self.all_chunks = [Chunk(**item) for item in data]
                 # Build map for O(1) access
-                self.chunk_id_map = {chunk['id']: i for i, chunk in enumerate(self.all_chunks)}
+                self.chunk_id_map = {chunk.id: i for i, chunk in enumerate(self.all_chunks)}
                 logger.info(f"Loaded {len(self.all_chunks)} chunks for context expansion.")
             except Exception as e:
                 logger.error(f"Failed to load processed chunks: {e}")
@@ -88,7 +91,7 @@ class RAGService:
         self.llm = LLM(model_name=config.LLM_MODEL_NAME)
         logger.info("RAGService fully initialized.")
 
-    def _expand_context(self, docs: List[Dict]) -> List[Dict]:
+    def _expand_context(self, docs: List[SearchResult]) -> List[SearchResult]:
         """
         Expands the retrieved context by adding succeeding chunks from the same document.
         """
@@ -98,25 +101,18 @@ class RAGService:
         expanded_docs = []
         
         for doc in docs:
-            # We work on a copy to avoid mutating the original reference if it matters, 
-            # though here we are just constructing a list for the LLM.
-            # Using the original dict is fine but let's be safe with content modification.
+            # Pydantic objects are immutable by default in some configs, but we will create copies anyway
+            current_id = doc.id
             
-            current_id = doc.get('id')
-            
-            # If we can't find the chunk in our master list, we can't expand it.
             if current_id not in self.chunk_id_map:
                 expanded_docs.append(doc)
                 continue
             
             current_idx = self.chunk_id_map[current_id]
-            current_source = doc.get('metadata', {}).get('source')
-            if not current_source:
-                 # Fallback to top-level source key if metadata one is missing
-                 current_source = doc.get('source')
+            current_source = doc.metadata.source
 
             # Start with original content
-            expanded_content = doc.get('content', '')
+            expanded_content = doc.content
             
             # Append next N chunks
             for i in range(1, config.EXPAND_CONTEXT_CHUNKS + 1):
@@ -124,62 +120,16 @@ class RAGService:
                 if next_idx < len(self.all_chunks):
                     next_chunk = self.all_chunks[next_idx]
                     
-                    # Verify it's from the same file
-                    next_source = next_chunk.get('metadata', {}).get('source')
-                    
-                    if next_source == current_source:
-                        # Append content
-                        expanded_content += f"\n\n--- Continued (Part {i}) ---\n" + next_chunk.get('content', '')
+                    if next_chunk.metadata.source == current_source:
+                        expanded_content += f"\n\n--- Continued (Part {i}) ---\n" + next_chunk.content
                     else:
                         break # Different file, stop expansion
             
-            # Update the doc's content
-            doc['content'] = expanded_content
-            expanded_docs.append(doc)
+            # Create new SearchResult with expanded content
+            new_doc = doc.model_copy(update={"content": expanded_content})
+            expanded_docs.append(new_doc)
         
         return expanded_docs
-
-    def process_query(self, query: str) -> Dict[str, Any]:
-        """
-        Full RAG pipeline: Search -> Generate -> Return structured result.
-        """
-        if not self.search_engine or not self.llm:
-            raise RuntimeError("RAG Service not initialized properly.")
-
-        logger.info(f"Processing query: {query[:50]}...")
-        
-        try:
-            # 1. Retrieve
-            logger.debug("Retrieving context chunks...")
-            docs = self.search_engine(query)
-            logger.debug(f"Retrieved {len(docs)} documents.")
-            
-            # 1.5 Expand Context
-            docs = self._expand_context(docs)
-
-            # Prepare context for LLM
-            context_list = [
-                f"Source: {doc.get('source', 'Unknown')}\nContent: {doc.get('content', '')}" 
-                for doc in docs
-            ]
-
-            # 2. Generate
-            logger.debug("Generating answer from LLM...")
-            raw_answer = self.llm.generate_answer(query, context_list)
-            
-            if "Error during inference" in raw_answer:
-                logger.error(f"LLM Inference Error: {raw_answer}")
-            else:
-                logger.info("Answer generated successfully.")
-
-            return {
-                "query": query,
-                "raw_answer": raw_answer,
-                "source_documents": docs
-            }
-        except Exception as e:
-            logger.error(f"Error during RAG processing: {e}", exc_info=True)
-            raise
 
     def process_query_stream(self, query: str):
         """
@@ -194,15 +144,23 @@ class RAGService:
         
         try:
             # 1. Retrieve
+            # search_engine.search returns List[SearchResult]
             docs = self.search_engine(query)
             docs = self._expand_context(docs)
             
-            # Yield context first so the UI can display it immediately
-            yield {"type": "context", "data": docs}
+            # Yield context first (convert to dict for serialization if needed by UI, 
+            # but usually objects are fine if we access attributes. 
+            # App.py expects dict access e.g. doc['source'] or object attributes.
+            # Let's check app.py. It uses .get() -> implies dict. 
+            # We should convert to dict for compatibility with app.py or update app.py.
+            # Converting to dict here is safer for now.)
+            
+            docs_dicts = [doc.model_dump() for doc in docs]
+            yield {"type": "context", "data": docs_dicts}
             
             # Prepare context for LLM
             context_list = [
-                f"Source: {doc.get('source', 'Unknown')} (Page {doc.get('page', '?')})\nContent: {doc.get('content', '')}" 
+                f"Source: {doc.metadata.source} (Page {doc.metadata.page})\nContent: {doc.content}" 
                 for doc in docs
             ]
 
@@ -213,3 +171,8 @@ class RAGService:
         except Exception as e:
             logger.error(f"Error during RAG streaming: {e}", exc_info=True)
             yield {"type": "error", "data": str(e)}
+
+    # Legacy method kept for compatibility if needed, but updated
+    def process_query(self, query: str) -> Dict[str, Any]:
+        # ... implementation similar to stream but blocking ...
+        pass

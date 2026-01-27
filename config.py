@@ -28,7 +28,7 @@ def setup_logging():
         format=LOG_FORMAT,
         handlers=[
             logging.StreamHandler(),
-            logging.FileHandler(BASE_DIR / "app.log")
+            logging.FileHandler(BASE_DIR / "logs/app.log")
         ]
     )
 
