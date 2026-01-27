@@ -180,3 +180,36 @@ class RAGService:
         except Exception as e:
             logger.error(f"Error during RAG processing: {e}", exc_info=True)
             raise
+
+    def process_query_stream(self, query: str):
+        """
+        Generator that yields:
+        1. Context chunks (first)
+        2. Streamed LLM tokens (subsequent)
+        """
+        if not self.search_engine or not self.llm:
+            raise RuntimeError("RAG Service not initialized properly.")
+
+        logger.info(f"Processing query (stream): {query[:50]}...")
+        
+        try:
+            # 1. Retrieve
+            docs = self.search_engine(query)
+            docs = self._expand_context(docs)
+            
+            # Yield context first so the UI can display it immediately
+            yield {"type": "context", "data": docs}
+            
+            # Prepare context for LLM
+            context_list = [
+                f"Source: {doc.get('source', 'Unknown')} (Page {doc.get('page', '?')})\nContent: {doc.get('content', '')}" 
+                for doc in docs
+            ]
+
+            # 2. Generate Stream
+            for token in self.llm.generate_answer_stream(query, context_list):
+                yield {"type": "token", "data": token}
+                
+        except Exception as e:
+            logger.error(f"Error during RAG streaming: {e}", exc_info=True)
+            yield {"type": "error", "data": str(e)}

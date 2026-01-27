@@ -46,3 +46,25 @@ class LLM:
             return response.choices[0].message.content
         except Exception as e:
             return f"Error during inference: {e}"
+
+    def generate_answer_stream(self, query: str, context_chunks: List[str]):
+        """
+        Yields chunks of the response from the LLM.
+        """
+        prompt = self.construct_prompt(query, context_chunks)
+
+        try:
+            stream = self.client.chat.completions.create(
+                model=self.model_name,
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=self.temperature,
+                stream=True
+            )
+            for chunk in stream:
+                if chunk.choices[0].delta.content is not None:
+                    yield chunk.choices[0].delta.content
+        except Exception as e:
+            yield f"Error during stream inference: {e}"
