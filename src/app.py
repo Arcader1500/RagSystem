@@ -19,6 +19,24 @@ logger = logging.getLogger(__name__)
 
 # ... (Helper and other code)
 
+def parse_llm_output(text):
+    pattern = r"<think>(.*?)</think>"
+    # Use re.DOTALL to match across multiple lines
+    match = re.search(pattern, text, re.DOTALL | re.IGNORECASE)
+
+    if match:
+        reasoning = match.group(1).strip()
+        final_answer = re.sub(pattern, "", text, flags=re.DOTALL | re.IGNORECASE).strip()
+        return reasoning, final_answer
+
+    # # Fallback: if <think> exists but </think> is missing (incomplete response)
+    # if "<think>" in text.lower():
+    #     parts = re.split(r"<think>", text, flags=re.IGNORECASE)
+    #     # parts[0] is before <think>, parts[1] is inside/after
+    #     return parts[1], parts[0]
+
+    return None, text
+
 @cl.on_chat_start
 async def start():
     """

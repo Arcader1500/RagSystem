@@ -47,11 +47,11 @@ LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", 0.1))
 # Retrieval Parameters
 TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", 20))
 TOP_K_RERANK = int(os.getenv("TOP_K_RERANK", 10))
-RRF_K = int(os.getenv("RRF_K", 60))
+RRF_K = int(os.getenv("RRF_K", 20))
 
 # Ingestion Parameters
-CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 850))
-CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 120))
+CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 1000))
+CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 150))
 
 # App Configuration
 PAGE_TITLE = "Maritime RAG Assistant"
