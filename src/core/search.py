@@ -1,6 +1,7 @@
 from sentence_transformers import CrossEncoder
 from typing import List, Dict, Any, Union
 import hashlib
+import logging
 
 # Type Aliases for clarity
 Metadata = Dict[str, Any]
@@ -9,13 +10,24 @@ SearchResultItem = List[Union[str, Metadata]]
 
 import config
 
+logger = logging.getLogger(__name__)
+
 class HybridSearch:
     def __init__(self, vector_collection, bm25_retriever,
                  cross_encoder_model: str = config.CROSS_ENCODER_MODEL_NAME):
         self.collection = vector_collection
         self.bm25 = bm25_retriever
         self.bm25.k = config.TOP_K_RETRIEVAL
-        self.encoder = CrossEncoder(cross_encoder_model)
+        self.cross_encoder_model_name = cross_encoder_model
+        self._encoder = None
+
+    @property
+    def encoder(self):
+        if self._encoder is None:
+            logger.info(f"Lazy loading CrossEncoder model: {self.cross_encoder_model_name}...")
+            self._encoder = CrossEncoder(self.cross_encoder_model_name)
+            logger.info("CrossEncoder loaded.")
+        return self._encoder
 
     def _reciprocal_rank_fusion(self, vector_hits: List[SearchResultItem], bm25_hits: List[SearchResultItem],
                                 k: int = config.RRF_K) -> List[Dict]:
