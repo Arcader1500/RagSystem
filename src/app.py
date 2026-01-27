@@ -2,6 +2,7 @@ import chainlit as cl
 import os
 import sys
 import re
+import shutil
 
 # Add project root to path to allow importing config and src
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -10,6 +11,7 @@ if project_root not in sys.path:
 
 import config
 from src.core.rag_service import RAGService
+from src.core.ingest_service import IngestService
 from dotenv import load_dotenv
 import logging
 
@@ -36,8 +38,14 @@ async def start():
         rag_service = await cl.make_async(init_service)()
         cl.user_session.set("rag_service", rag_service)
         
+        # Add Upload Action
+        actions = [
+            cl.Action(name="upload_pdf", payload={"value": "upload"}, label="Upload PDF", description="Upload a new manual")
+        ]
+        
         # Update the initial message to indicate readiness
         init_msg.content = f"**{config.PAGE_TITLE}**\n{config.PAGE_ICON} Ready! Ask me about maritime regulations."
+        init_msg.actions = actions
         await init_msg.update()
         
     except FileNotFoundError as e:
@@ -46,6 +54,59 @@ async def start():
     except Exception as e:
         logger.error(f"Unexpected initialization error: {e}", exc_info=True)
         await cl.Message(content=f"❌ Failed to initialize service: {e}").send()
+
+@cl.action_callback("upload_pdf")
+async def on_action(action):
+    # Prompt user to upload a file
+    files = await cl.AskFileMessage(
+        content="Please upload a PDF file to add to the knowledge base.",
+        accept=["application/pdf"],
+        max_size_mb=20,
+        timeout=180
+    ).send()
+
+    if files:
+        pdf_file = files[0]
+        
+        # Save to temp or raw location
+        # Use config.RAW_DATA_DIR
+        dest_path = os.path.join(config.RAW_DATA_DIR, pdf_file.name)
+        
+        msg = cl.Message(content=f"Processing `{pdf_file.name}`...")
+        await msg.send()
+        
+        try:
+            # Save file locally
+            with open(dest_path, "wb") as f:
+                with open(pdf_file.path, "rb") as source:
+                    shutil.copyfileobj(source, f)
+            
+            # Run ingestion
+            def ingest():
+                service = IngestService()
+                return service.process_new_file(dest_path)
+            
+            num_chunks = await cl.make_async(ingest)()
+            
+            if num_chunks:
+                msg.content = f"✅ Successfully processed `{pdf_file.name}`. Added {num_chunks} new chunks to the database."
+            else:
+                msg.content = f"⚠️ processed `{pdf_file.name}` but no new chunks were added (file might be duplicate)."
+            
+            await msg.update()
+            
+            # Reload RAG Service to pick up new data? 
+            # The RAGService loads Chroma/BM25 on init.
+            # Ideally, we should refresh the search engine.
+            rag_service = cl.user_session.get("rag_service")
+            if rag_service:
+                await cl.make_async(rag_service._initialize_resources)()
+                await cl.Message(content="🔄 Knowledge base reloaded.").send()
+
+        except Exception as e:
+            logger.error(f"Ingestion failed: {e}", exc_info=True)
+            msg.content = f"❌ Error processing file: {e}"
+            await msg.update()
 
 @cl.on_message
 async def main(message: cl.Message):
@@ -93,8 +154,6 @@ async def main(message: cl.Message):
                 context_docs = item["data"]
 
             elif item["type"] == "token":
-                token = item["data"]
-                # ... (rest of the streaming logic)
                 token = item["data"]
                 buffer += token
                 
