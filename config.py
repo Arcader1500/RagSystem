@@ -45,10 +45,11 @@ LLM_API_KEY = os.getenv("LLM_API_KEY", None)
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", 0.1))
 
 # Retrieval Parameters
-TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", 20))
+TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", 50))
 TOP_K_RERANK_CANDIDATES = int(os.getenv("TOP_K_RERANK_CANDIDATES", 25))
-TOP_K_RERANK = int(os.getenv("TOP_K_RERANK", 10))
+TOP_K_RERANK = int(os.getenv("TOP_K_RERANK", 3))
 RRF_K = int(os.getenv("RRF_K", 20))
+EXPAND_CONTEXT_CHUNKS = int(os.getenv("EXPAND_CONTEXT_CHUNKS", 2))
 
 # Ingestion Parameters
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 1000))
