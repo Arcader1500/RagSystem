@@ -112,7 +112,7 @@ class RAGService:
             current_source = doc.metadata.source
 
             # Start with original content
-            expanded_content = doc.content
+            content_parts = [doc.content]
             
             # Append next N chunks
             for i in range(1, config.EXPAND_CONTEXT_CHUNKS + 1):
@@ -121,10 +121,13 @@ class RAGService:
                     next_chunk = self.all_chunks[next_idx]
                     
                     if next_chunk.metadata.source == current_source:
-                        expanded_content += f"\n\n--- Continued (Part {i}) ---\n" + next_chunk.content
+                        content_parts.append(f"\n\n--- Continued (Part {i}) ---\n")
+                        content_parts.append(next_chunk.content)
                     else:
                         break # Different file, stop expansion
             
+            expanded_content = "".join(content_parts)
+
             # Create new SearchResult with expanded content
             new_doc = doc.model_copy(update={"content": expanded_content})
             expanded_docs.append(new_doc)
