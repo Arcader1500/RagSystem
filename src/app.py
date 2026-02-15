@@ -204,7 +204,7 @@ async def main(message: cl.Message):
         # Display context at the bottom
         if context_docs:
             async with cl.Step(name="Retrieved Context") as step:
-                context_str = ""
+                context_parts = []
                 for i, doc in enumerate(context_docs):
                     source = doc.get('source', 'Unknown')
                     page = doc.get('metadata', {}).get('page', '?')
@@ -212,8 +212,8 @@ async def main(message: cl.Message):
                     # Use full content or a larger snippet for the bottom view
                     content_formatted = doc.get('content', '').replace('\n', '\n> ')
                     
-                    context_str += f"**{rank}. {source} (Pg {page})**\n> {content_formatted}\n\n---\n\n"
-                step.output = context_str
+                    context_parts.append(f"**{rank}. {source} (Pg {page})**\n> {content_formatted}\n\n---\n\n")
+                step.output = "".join(context_parts)
 
     except Exception as e:
         logger.error(f"Error in stream loop: {e}", exc_info=True)
